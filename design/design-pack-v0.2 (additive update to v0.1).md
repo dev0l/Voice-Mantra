@@ -1,0 +1,190 @@
+# Design Pack v0.2 — Drafts, History & iOS Technical Layer
+
+This is an additive update to **Design Pack v0.1** — small, practical enhancements for v0.2:
+- **Drafts & History** (lightweight workflows)
+- **Lightweight versioning / edit history**
+- **Pure iOS (SwiftUI) technical layer** (tooling, architecture, APIs)
+- **Microcopy / vibe layer**
+- Minimal API & data-model extensions
+- Trello-ready cards for v0.2
+
+---
+
+## 1 — Drafts & History (v0.2 feature)
+
+**Purpose**
+Let users record or create affirmations without finalizing a list, store them as drafts, and promote or organize them later. Keeps creativity flowing while adding optional structure later.
+
+**Drafts UX**
+- When a user records or creates an affirmation outside any list, it is saved as a **Draft** (local + cloud).
+- Drafts live in a new **Drafts** area accessible from Home (small row or tab).
+- Draft row shows: title (if present), created_at, small waveform preview icon, "Promote" action.
+- From Drafts user can:
+  - Edit (open Affirmation Editor)  
+  - Promote → choose existing list or create new list (redirect to Create List screen then return)  
+  - Delete
+
+**Drafts Acceptance Criteria**
+- Creating an affirmation without list saves to Drafts automatically.
+- Drafts visible from Home.
+- Editing a Draft opens Affirmation Editor (with full record/transcript facilities).
+- Promoting moves Draft to chosen list and removes from Drafts.
+
+**Data model changes**
+- `affirmations` table: add `is_draft boolean DEFAULT false`
+- Alternatively: new `drafts` table referencing `user_id`, or keep as `affirmations` with `list_id NULL` + `is_draft TRUE`.
+
+**API additions**
+- `GET /api/drafts` → list user drafts  
+- `POST /api/drafts/:id/promote` → body { list_id | create_new_list: { name } } → returns updated affirmation
+
+---
+
+## 2 — Lightweight Versioning / Edit History
+
+**Purpose**
+Capture small snapshots so users can undo or inspect recent edits (transcript text changes, title changes). Not full VCS — just helpful for accidental edits.
+
+**UX**
+- On Affirmation Editor: show “Last saved X mins ago” and a small history dropdown (last 3 saves) with timestamps and a “Restore” action.
+- Tapping “View older version” opens a read-only snapshot; “Restore” replaces current content and creates a new snapshot.
+
+**Data model**
+- `affirmation_versions` (id, affirmation_id, user_id, title, transcript_text, created_at)
+- On each save, append a new row (but limit to N recent versions, e.g., 10).
+
+**API**
+- `GET /api/affirmations/:id/versions`  
+- `POST /api/affirmations/:id/versions/restore` → body { version_id }
+
+**Acceptance Criteria**
+- Each save creates a version snapshot.
+- User can view latest 3 snapshots and restore one.
+- DB pruning: keep latest 10 per affirmation (cron or background task).
+
+---
+
+## 3 — iOS (SwiftUI) Technical Layer — Pure iOS App
+
+**Platform decision**
+- v0.2 assume **pure iOS app** built with **Xcode + SwiftUI**, targeting iOS 15+ (or iOS 16+ if class requires latest).
+
+**Recommended architecture**
+- **MVVM** (View, ViewModel, Model) — clear separation for UI, testability, and pairing.
+- Use Combine (or async/await) for reactive flows.
+
+**Project structure (Xcode groups)**
+- `App` (App entry)  
+- `Features`  
+  - `Home` (HomeView, HomeViewModel)  
+  - `Lists` (ListDetailView, ListDetailViewModel)  
+  - `Affirmation` (AffirmationEditorView, AffirmationEditorViewModel)  
+  - `Drafts` (DraftsView, DraftsViewModel)  
+  - `Player` (PlayerOverlay)  
+- `Services`  
+  - `AuthService` (JWT/email)  
+  - `APIService` (networking)  
+  - `AudioService` (record/playback management)  
+  - `StorageService` (local file, iCloud/S3 sync)  
+  - `TranscriptionService` (mock + real provider later)  
+- `Models` (User, List, Affirmation, Recording, Transcript, Draft, Version)
+- `Utils` (DateFormatters, Extensions)
+
+**Audio APIs**
+- **Recording**: `AVAudioEngine` + `AVAudioFile` or `AVAudioRecorder` for simplicity.
+  - Prefer `AVAudioRecorder` for MVP: easier to implement, supports file writing.
+  - Use proper permission flow: `AVAudioSession.sharedInstance().requestRecordPermission`.
+- **Playback**: `AVAudioPlayer` or `AVPlayer` for streamed URLs.
+- **Waveform UI**: store a lightweight waveform cache (e.g., downsampled RMS levels) or render waveform from file on the client (fast method: precompute on server; for MVP you can render simple animated mic during record).
+- **File format**: AVFoundation writes M4A by default (good balance). Offer export to WAV/MP3 server-side if needed.
+
+**Local storage & Cloud sync**
+- **Local**: store audio files in app sandbox (Documents or Application Support).
+- **Metadata**: Core Data or lightweight SQLite (using GRDB) for local DB.
+- **Sync**: upload to your server (S3) when online — or use Supabase Storage as an easier integrated option.
+- **Auth**: simple JWT-based API or Supabase Auth for quick demo.
+
+**Transcription (mock → real)**
+- MVP: local mock transcript generated by the app (or server returns mock text).
+- v0.2: plan for integration with Speech framework (iOS `SFSpeechRecognizer`) or third-party services (OpenAI, Whisper, etc).
+  - iOS Speech framework allows on-device or server-backed recognition; requires permissions and entitlements.
+  - For class demo, mock is simplest: return sample text quickly.
+
+**Networking**
+- `URLSession` with async/await.
+- Use `APIService` with endpoints matching backend.
+- For uploads, prefer **presigned S3 URLs** from server, then do PUT from the app.
+
+**Background audio**
+- If you want playback while app is backgrounded, enable Background Modes → Audio, but for MVP avoid complexity: short sessions while app foregrounded suffice.
+
+**Testing**
+- Unit tests for ViewModels, Services.
+- UI tests for key flows (create list → add affirmation → record → save → play).
+
+**iOS-specific acceptance criteria**
+- App asks for audio permission and handles denial gracefully.
+- Recording to file and playback works on device (simulator may not behave identically).
+- Local drafts persist across app restarts.
+- Upload flow triggers when online and handles retry.
+
+---
+
+## 4 — Microcopy (Vibe Layer)
+Small, calming copy snippets you can sprinkle across UI.
+
+**Empty states**
+- Home (no lists): “Welcome — your practice starts small. Create a list or record a quick affirmation.”  
+- Drafts (empty): “No drafts yet. Record freely — we’ll keep your unsaved work safe.”  
+
+**Buttons / CTAs**
+- Record button tooltip: “Record your voice — speak your truth.”  
+- Save prompt: “Save this affirmation — choose a list or create a new one.”  
+- Promote draft modal: “Move this draft into a list (or create a new one).”
+
+**Success / error**
+- After save: “Saved. Gentle progress.”  
+- When no audio permission: “We need access to your microphone to record — enable in Settings or use the Record button again to retry.”
+
+**Tone**
+- Calm, warm, invitation-forward. Avoid preachy or cheesy phrasing.
+
+---
+
+## 5 — API & Data Model additions (v0.2)
+**New fields / tables**
+- `affirmations.is_draft boolean DEFAULT false` (or `drafts` table)
+- `affirmation_versions` (id, affirmation_id, title, transcript_text, created_at)
+- `files` table (optional) linking S3 keys to recordings
+
+**New endpoints**
+- `GET /api/drafts`  
+- `POST /api/drafts/:id/promote`  
+- `GET /api/affirmations/:id/versions`  
+- `POST /api/affirmations/:id/versions/restore`
+
+---
+
+## 6 — Trello-ready v0.2 cards
+Add to Backlog:
+- Drafts: UI + endpoint (2–4h)  
+- Promote draft workflow (1–2h)  
+- Drafts view in Home (1–2h)  
+- Versions table + snapshot creation (1–2h)  
+- Version history UI + restore (2–3h)  
+- SwiftUI project skeleton + AVAudioRecorder demo (4–6h)  
+- Local storage + upload service (3–5h)  
+- iOS Speech framework research (1–2h)  
+- Microcopy pass (1h)
+
+---
+
+## 7 — Notes on scope & teacher expectations
+- For a class project, favor features that are demonstrable on-device: recording, saving, playback, drafts, basic list organization.  
+- Avoid pushing full cloud transcription or deep sync unless time allows. Mock transcripts and local persistence are safe, quick wins.
+
+---
+
+## File
+This v0.2 doc is designed to be appended to your `design-pack-v0.1.md` or used as `design-pack-v0.2.md`.
+

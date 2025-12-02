@@ -1,0 +1,17 @@
+iOS Development/
+    VoiceMantra/
+        design/
+            design-pack-v0.1.md
+            design-pack-v0.2.md
+        trello/
+            board-structure.txt
+        ios/
+            (empty for now — placeholder for SwiftUI project)
+        web/
+            (optional, for future hybrid)
+        server/
+            (optional, mock API)
+        notes/
+            scrum-lightweight.md
+            agile-manifesto.md
+            meeting-logs.md

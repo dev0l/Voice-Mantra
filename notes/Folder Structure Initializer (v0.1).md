@@ -1,0 +1,20 @@
+voice-mantra/
+    README.md
+    design/
+        product-requirements.md
+        design-pack-v0.1.md
+        design-pack-v0.2.md
+    notes/
+        scrum-lightweight.md
+        agile-manifesto.md
+        meeting-logs.md
+    trello/
+        board-structure.txt
+    ios/
+        (empty for now)
+    server/
+        src/
+            index.js
+    web/
+        src/
+            App.tsx
