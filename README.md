@@ -1,11 +1,3 @@
----
-
-# ✅ **README.md (repo-ready)**
-
-*(clean, calm, professional — paste into `README.md` in your repo)*
-
----
-
 # **VoiceMantra — iOS MVP (SwiftUI)**
 
 *A calm, presence-first affirmation app.*
