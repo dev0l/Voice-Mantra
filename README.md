@@ -89,4 +89,4 @@ See `notes/scrum-lightweight.md` and `notes/agile-manifesto.md` for details.
 
 ## **License**
 
-MIT (or your class requirement)
+MIT
